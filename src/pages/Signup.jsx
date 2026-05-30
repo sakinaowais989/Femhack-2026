@@ -1,185 +1,109 @@
 import { useState } from "react";
 import { supabase } from "../supabase/client";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
+import { useTheme } from "../components/contexts/ThemeContext";
 import { FcGoogle } from "react-icons/fc";
-import { FaFacebook, FaEnvelope, FaLock, FaUser, FaEye, FaEyeSlash } from "react-icons/fa";
-import Navbar from "../components/contexts/Navbar";
+import { FaFacebook, FaEnvelope, FaLock, FaEye, FaEyeSlash, FaUser, FaBriefcase } from "react-icons/fa";
+import { FiSun, FiMoon } from "react-icons/fi";
 
 export default function Signup() {
-  const [form, setForm] = useState({ full_name: '', email: '', password: '' });
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
-  const handleChange = e => setForm({ ...form, [e.target.name]: e.target.value });
-
-  const handleSubmit = async e => {
+  const handleSignup = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
-
-    if (!form.email || !form.password || !form.full_name) {
-      setError('All fields are required');
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters');
       setLoading(false);
       return;
     }
-
-    // Simulate a small delay for better UX
-    await new Promise(resolve => setTimeout(resolve, 500));
-
-    const { data, error } = await supabase.auth.signUp({
-      email: form.email,
-      password: form.password,
-      options: {
-        data: {
-          full_name: form.full_name
-        }
-      }
-    });
-
-    setLoading(false);
-
-    if (error) setError(error.message);
-    else {
-      alert('Signup successful! Please check your email to confirm.');
+    try {
+      const { error } = await supabase.auth.signUp({ 
+        email, 
+        password, 
+        options: { data: { full_name: fullName } } 
+      });
+      if (error) throw error;
       navigate('/login');
-    }
-  };
-
-  const oauthLogin = async provider => {
-    setLoading(true);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: `${window.location.origin}/dashboard`
-      }
-    });
-
-    if (error) {
-      setError(error.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
       setLoading(false);
     }
   };
 
-  const togglePasswordVisibility = () => {
-    setShowPassword(!showPassword);
-  };
-
   return (
-    <>
-      <Navbar />
-      <div className="login-container">
-        <div className="login-card">
-          <div className="text-center mb-6">
-            <h2 className="login-title">Create Account</h2>
-            <p className="login-subtitle">Sign up to start building your resume</p>
-          </div>
-
-          {error && (
-            <div className="alert-danger">
-              <p className="mb-0">{error}</p>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="mb-4">
-            <div className="input-group">
-              <FaUser className="input-icon" />
-              <input
-                type="text"
-                className="form-control form-control-custom input-with-icon"
-                placeholder="Full Name"
-                name="full_name"
-                value={form.full_name}
-                onChange={handleChange}
-                disabled={loading}
-              />
-            </div>
-
-            <div className="input-group">
-              <FaEnvelope className="input-icon" />
-              <input
-                type="email"
-                className="form-control form-control-custom input-with-icon"
-                placeholder="Email address"
-                name="email"
-                value={form.email}
-                onChange={handleChange}
-                disabled={loading}
-              />
-            </div>
-
-            <div className="input-group">
-              <FaLock className="input-icon" />
-              <input
-                type={showPassword ? "text" : "password"}
-                className="form-control form-control-custom input-with-icon"
-                placeholder="Password"
-                name="password"
-                value={form.password}
-                onChange={handleChange}
-                disabled={loading}
-              />
-              <button
-                type="button"
-                className="password-toggle"
-                onClick={togglePasswordVisibility}
-                disabled={loading}
-              >
-                {showPassword ? <FaEyeSlash /> : <FaEye />}
-              </button>
-            </div>
-
-            <div className="mb-4">
-              <small className="text-muted">
-                By signing up, you agree to our <a href="/terms" className="text-decoration-none">Terms</a> and <a href="/privacy" className="text-decoration-none">Privacy Policy</a>
-              </small>
-            </div>
-
-            <button
-              type="submit"
-              className={`btn btn-gradient w-100 ${loading ? 'loading' : ''}`}
-              disabled={loading}
-            >
-              {loading ? (
-                <>
-                  <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                  Creating Account...
-                </>
-              ) : (
-                'Sign Up'
-              )}
-            </button>
-          </form>
-
-          <div className="divider">
-            <span>Or sign up with</span>
-          </div>
-
-          <div className="d-flex justify-content-between oauth-buttons">
-            <button
-              onClick={() => oauthLogin('google')}
-              className="btn btn-oauth btn-google"
-              disabled={loading}
-            >
-              <FcGoogle size={22} /> Google
-            </button>
-            <button
-              onClick={() => oauthLogin('facebook')}
-              className="btn btn-oauth btn-facebook"
-              disabled={loading}
-            >
-              <FaFacebook size={22} color="#1877F2" /> Facebook
-            </button>
-          </div>
-
-          <div className="signup-link">
-            <p>
-              Already have an account? <a href="/login">Sign In</a>
-            </p>
-          </div>
-        </div>
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-600 via-purple-600 to-pink-500 p-4">
+      <div className="absolute top-4 right-4">
+        <button
+          onClick={toggleTheme}
+          className="p-2 rounded-full bg-white/20 backdrop-blur text-white hover:bg-white/30 transition"
+          aria-label="Toggle theme"
+        >
+          {isDark ? <FiSun size={20} /> : <FiMoon size={20} />}
+        </button>
       </div>
-    </>
+
+      <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md p-6">
+        {/* Logo */}
+        <div className="text-center mb-6">
+          <div className="w-16 h-16 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-3 shadow-lg">
+            <FaBriefcase className="text-white text-2xl" />
+          </div>
+          <h1 className="text-2xl font-bold text-gray-800 dark:text-white">Resume<span className="text-indigo-600">Builder</span></h1>
+          <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">Create your account</p>
+        </div>
+
+        {error && <div className="mb-4 p-2 bg-red-100 dark:bg-red-900/20 rounded-lg text-red-600 text-sm text-center">{error}</div>}
+
+        <form onSubmit={handleSignup} className="space-y-3">
+          <div className="relative">
+            <FaUser className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+            <input type="text" placeholder="Full Name" className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+          </div>
+          <div className="relative">
+            <FaEnvelope className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+            <input type="email" placeholder="Email address" className="w-full pl-10 pr-3 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </div>
+          <div className="relative">
+            <FaLock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+            <input type={showPassword ? "text" : "password"} placeholder="Password (min 6 chars)" className="w-full pl-10 pr-10 py-2 border rounded-lg focus:ring-2 focus:ring-indigo-500 dark:bg-gray-700 dark:border-gray-600" value={password} onChange={(e) => setPassword(e.target.value)} required />
+            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-1/2 -translate-y-1/2">
+              {showPassword ? <FaEyeSlash size={16} /> : <FaEye size={16} />}
+            </button>
+          </div>
+          <button type="submit" disabled={loading} className="w-full bg-indigo-600 text-white py-2 rounded-lg font-semibold hover:bg-indigo-700 transition">
+            {loading ? 'Creating...' : 'Sign Up'}
+          </button>
+        </form>
+
+        <div className="flex items-center my-4">
+          <div className="flex-1 h-px bg-gray-300 dark:bg-gray-600"></div>
+          <span className="px-3 text-xs text-gray-500">OR</span>
+          <div className="flex-1 h-px bg-gray-300 dark:bg-gray-600"></div>
+        </div>
+
+        <div className="space-y-2">
+          <button onClick={() => supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin + '/dashboard' } })} className="w-full flex items-center justify-center gap-2 py-2 border rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700">
+            <FcGoogle size={18} /> Google
+          </button>
+          <button onClick={() => supabase.auth.signInWithOAuth({ provider: 'facebook', options: { redirectTo: window.location.origin + '/dashboard' } })} className="w-full flex items-center justify-center gap-2 py-2 bg-[#1877F2] text-white rounded-lg hover:bg-[#166fe5]">
+            <FaFacebook size={18} /> Facebook
+          </button>
+        </div>
+
+        <p className="text-center mt-4 text-sm text-gray-600 dark:text-gray-400">
+          Already have an account? <Link to="/login" className="text-indigo-600 font-semibold">Sign In</Link>
+        </p>
+      </div>
+    </div>
   );
 }

@@ -1,369 +1,195 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../supabase/client";
 import { useNavigate, useParams } from "react-router-dom";
-import { 
-  FaUser, 
-  FaEnvelope, 
-  FaPhone, 
-  FaGraduationCap, 
-  FaBriefcase, 
-  FaCode, 
-  FaLanguage, 
-  FaFileAlt, 
-  FaArrowLeft,
-  FaSave,
-  FaTimes,
-  FaPalette,
-  FaDownload,
-  FaEye
-} from "react-icons/fa";
+import { useTheme } from "../components/contexts/ThemeContext";
 import Navbar from "../components/contexts/Navbar";
+import { 
+  FiUser, FiMail, FiPhone, FiBookOpen, FiBriefcase, FiCode, 
+  FiGlobe, FiFileText, FiArrowLeft, FiSave, FiEye, FiDownload,
+  FiPlus, FiTrash2, FiAward, FiStar, FiLayout, FiCheck
+} from "react-icons/fi";
 
-// Resume Templates
-const RESUME_TEMPLATES = [
-  {
-    id: 'modern',
-    name: 'Modern Professional',
-    description: 'Clean and contemporary design for tech professionals',
+// Professional Templates with different designs
+const PROFESSIONAL_TEMPLATES = [
+  { 
+    id: 'modern', 
+    name: 'Modern Professional', 
+    description: 'Clean & contemporary design for tech professionals',
     color: '#4f46e5',
-    icon: '💼',
-    fields: {
-      full_name: 'John Doe',
-      email: 'john@example.com',
-      phone: '+1 (123) 456-7890',
-      education: 'B.S. Computer Science\nUniversity of Technology, 2020-2024\nGPA: 3.8/4.0',
-      experience: 'Software Engineer Intern\nTech Solutions Inc. | Summer 2023\n• Developed full-stack web applications\n• Collaborated with cross-functional teams\n• Optimized application performance by 30%',
-      skills: 'JavaScript, React, Node.js, Python, SQL, Git, AWS, Docker',
-      languages: 'English (Native), Spanish (Intermediate)',
-      profile_summary: 'Passionate software engineer with 2+ years of experience in web development. Seeking to leverage technical skills in a challenging role.'
-    }
+    bgGradient: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+    font: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+    previewBg: '#f8fafc',
+    textColor: '#1e293b',
+    accentColor: '#4f46e5'
   },
-  {
-    id: 'creative',
-    name: 'Creative Designer',
-    description: 'Visually appealing for creative professionals',
-    color: '#8b5cf6',
-    icon: '🎨',
-    fields: {
-      full_name: 'Jane Smith',
-      email: 'jane@design.com',
-      phone: '+1 (987) 654-3210',
-      education: 'B.A. Graphic Design\nDesign Institute, 2019-2023\nSpecialization: UI/UX Design',
-      experience: 'UI/UX Designer\nCreative Agency | 2023-Present\n• Designed user interfaces for 15+ clients\n• Created wireframes and prototypes\n• Conducted user research and testing',
-      skills: 'Figma, Adobe Creative Suite, HTML/CSS, User Research, Wireframing',
-      languages: 'English (Fluent), French (Basic)',
-      profile_summary: 'Creative UI/UX designer with expertise in creating engaging digital experiences. Passionate about user-centered design.'
-    }
+  { 
+    id: 'executive', 
+    name: 'Executive Elite', 
+    description: 'Sophisticated layout for senior roles & leadership',
+    color: '#1e293b',
+    bgGradient: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)',
+    font: "'Playfair Display', Georgia, 'Times New Roman', serif",
+    previewBg: '#f1f5f9',
+    textColor: '#0f172a',
+    accentColor: '#0f172a'
   },
-  {
-    id: 'executive',
-    name: 'Executive',
-    description: 'Professional layout for senior roles',
+  { 
+    id: 'creative', 
+    name: 'Creative Artist', 
+    description: 'Bold & artistic design for creative professionals',
+    color: '#ec4899',
+    bgGradient: 'linear-gradient(135deg, #ec4899 0%, #f43f5e 100%)',
+    font: "'Poppins', -apple-system, BlinkMacSystemFont, sans-serif",
+    previewBg: '#fdf2f8',
+    textColor: '#831843',
+    accentColor: '#ec4899'
+  },
+  { 
+    id: 'academic', 
+    name: 'Academic Scholar', 
+    description: 'Formal layout for researchers & educators',
     color: '#059669',
-    icon: '👔',
-    fields: {
-      full_name: 'Robert Johnson',
-      email: 'robert@executive.com',
-      phone: '+1 (555) 123-4567',
-      education: 'MBA, Business Administration\nHarvard Business School, 2015-2017\nB.S. Economics, Stanford University, 2011-2015',
-      experience: 'Senior Project Manager\nGlobal Corp Inc. | 2018-Present\n• Led team of 20+ professionals\n• Managed $5M+ annual budget\n• Increased operational efficiency by 25%',
-      skills: 'Project Management, Strategic Planning, Team Leadership, Budgeting, Stakeholder Management',
-      languages: 'English (Native), Mandarin (Intermediate)',
-      profile_summary: 'Results-driven executive with 10+ years of experience in project management and team leadership. Proven track record in delivering complex projects.'
-    }
+    bgGradient: 'linear-gradient(135deg, #059669 0%, #10b981 100%)',
+    font: "'Cormorant Garamond', Georgia, serif",
+    previewBg: '#f0fdf4',
+    textColor: '#064e3b',
+    accentColor: '#059669'
   },
-  {
-    id: 'academic',
-    name: 'Academic',
-    description: 'Formal layout for researchers and educators',
+  { 
+    id: 'tech', 
+    name: 'Tech Innovator', 
+    description: 'Modern design for IT & software professionals',
     color: '#3b82f6',
-    icon: '📚',
-    fields: {
-      full_name: 'Dr. Sarah Williams',
-      email: 'sarah@university.edu',
-      phone: '+1 (444) 555-6666',
-      education: 'Ph.D. in Computer Science\nMIT, 2018-2022\nDissertation: "Machine Learning Applications"',
-      experience: 'Research Assistant\nMIT AI Lab | 2020-2022\n• Published 5 research papers in top conferences\n• Developed novel ML algorithms\n• Supervised undergraduate students',
-      skills: 'Machine Learning, Python, TensorFlow, Research Methodology, Data Analysis',
-      languages: 'English (Fluent), German (Intermediate)',
-      profile_summary: 'Dedicated researcher with expertise in machine learning and artificial intelligence. Published multiple papers in top-tier conferences.'
-    }
+    bgGradient: 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)',
+    font: "'Fira Code', 'Courier New', monospace",
+    previewBg: '#0f172a',
+    textColor: '#e2e8f0',
+    accentColor: '#3b82f6'
+  },
+  { 
+    id: 'elegant', 
+    name: 'Elegant Classic', 
+    description: 'Timeless elegant design for executives',
+    color: '#d4af37',
+    bgGradient: 'linear-gradient(135deg, #78350f 0%, #92400e 100%)',
+    font: "'Times New Roman', 'Georgia', serif",
+    previewBg: '#fffbeb',
+    textColor: '#78350f',
+    accentColor: '#d4af37'
   }
 ];
 
 export default function ResumeForm() {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { isDark } = useTheme();
   const [form, setForm] = useState({
-    full_name: '', 
-    email: '', 
-    phone: '', 
-    education: '',
-    experience: '', 
-    skills: '', 
-    languages: '', 
-    profile_summary: '',
-    template: 'modern'
+    full_name: '', email: '', phone: '', education: '',
+    experience: '', skills: '', languages: '', profile_summary: '',
+    template: 'modern', certificates: []
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [showTemplates, setShowTemplates] = useState(false);
+  const [certInput, setCertInput] = useState('');
+  const [showTemplateGallery, setShowTemplateGallery] = useState(false);
 
   useEffect(() => {
-    if (id) {
-      fetchResume();
-    }
+    if (id) fetchResume();
   }, [id]);
 
   const fetchResume = async () => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
-        .from('resumes')
-        .select('*')
-        .eq('id', id)
-        .single();
-      
+      const { data, error } = await supabase.from('resumes').select('*').eq('id', id).single();
       if (error) throw error;
-      
-      if (data) {
-        setForm({
-          full_name: data.full_name || '',
-          email: data.email || '',
-          phone: data.phone || '',
-          education: data.education || '',
-          experience: data.experience || '',
-          skills: data.skills || '',
-          languages: data.languages || '',
-          profile_summary: data.profile_summary || '',
-          template: data.template || 'modern'
-        });
-      }
-    } catch (error) {
-      setError('Failed to fetch resume: ' + error.message);
-    } finally {
-      setLoading(false);
-    }
+      if (data) setForm({ ...data, certificates: data.certificates || [] });
+    } catch (error) { setError('Failed to fetch resume'); }
+    finally { setLoading(false); }
   };
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setForm(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
-  const applyTemplate = (templateId) => {
-    const template = RESUME_TEMPLATES.find(t => t.id === templateId);
-    if (template) {
-      setForm(prev => ({
-        ...prev,
-        ...template.fields,
-        template: templateId
-      }));
-      setShowTemplates(false);
-      setSuccess(`Applied ${template.name} template`);
-    }
-  };
+  const handleChange = (e) => setForm(prev => ({ ...prev, [e.target.name]: e.target.value }));
+  const addCertificate = () => { if (certInput.trim()) { setForm(prev => ({ ...prev, certificates: [...prev.certificates, certInput.trim()] })); setCertInput(''); } };
+  const removeCertificate = (index) => { setForm(prev => ({ ...prev, certificates: prev.certificates.filter((_, i) => i !== index) })); };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setSuccess('');
     setLoading(true);
-
     try {
-      // Validate required fields
-      if (!form.full_name.trim()) {
-        throw new Error('Full name is required');
-      }
-      if (!form.email.trim()) {
-        throw new Error('Email is required');
-      }
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('Please login first');
+      if (!form.full_name.trim()) throw new Error('Full name is required');
+      if (!form.email.trim()) throw new Error('Email is required');
 
-      // Validate email format
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(form.email)) {
-        throw new Error('Please enter a valid email address');
-      }
-
-      // Get current user
-      const { data: userData, error: userError } = await supabase.auth.getUser();
-      
-      if (userError || !userData.user) {
-        throw new Error('Please login first');
-      }
-
-      const userId = userData.user.id;
-      
-      // Prepare resume data
       const resumeData = {
-        full_name: form.full_name.trim(),
-        email: form.email.trim(),
-        phone: form.phone.trim(),
-        education: form.education.trim(),
-        experience: form.experience.trim(),
-        skills: form.skills.trim(),
-        languages: form.languages.trim(),
-        profile_summary: form.profile_summary.trim(),
-        template: form.template,
-        user_id: userId,
-        updated_at: new Date().toISOString()
+        full_name: form.full_name.trim(), email: form.email.trim(), phone: form.phone?.trim() || '',
+        education: form.education?.trim() || '', experience: form.experience?.trim() || '',
+        skills: form.skills?.trim() || '', languages: form.languages?.trim() || '',
+        profile_summary: form.profile_summary?.trim() || '', template: form.template,
+        certificates: form.certificates, user_id: user.id, updated_at: new Date().toISOString()
       };
 
       let result;
-      
-      if (id) {
-        // Update existing resume
-        const { data: existingResume } = await supabase
-          .from('resumes')
-          .select('user_id')
-          .eq('id', id)
-          .single();
-
-        if (existingResume && existingResume.user_id !== userId) {
-          throw new Error('You do not have permission to edit this resume');
-        }
-
-        result = await supabase
-          .from('resumes')
-          .update(resumeData)
-          .eq('id', id);
-      } else {
-        // Create new resume
-        result = await supabase
-          .from('resumes')
-          .insert([{ 
-            ...resumeData, 
-            created_at: new Date().toISOString(),
-            views: 0,
-            downloads: 0
-          }])
-          .select();
-      }
+      if (id) result = await supabase.from('resumes').update(resumeData).eq('id', id).eq('user_id', user.id);
+      else result = await supabase.from('resumes').insert([{ ...resumeData, created_at: new Date().toISOString() }]);
 
       if (result.error) throw result.error;
-
-      const message = id ? 'Resume updated successfully!' : 'Resume created successfully!';
-      setSuccess(message);
-      
-      // Show success for 2 seconds then redirect
-      setTimeout(() => {
-        navigate('/resume-preview');
-      }, 2000);
-
-    } catch (error) {
-      setError(error.message);
-      console.error('Error saving resume:', error);
-    } finally {
-      setLoading(false);
-    }
+      localStorage.setItem('resumePreview', JSON.stringify(form));
+      setSuccess(id ? 'Resume updated!' : 'Resume created!');
+      setTimeout(() => navigate('/resume-preview'), 1500);
+    } catch (error) { setError(error.message); }
+    finally { setLoading(false); }
   };
 
-  const handleCancel = () => {
-    if (window.confirm('Are you sure? Any unsaved changes will be lost.')) {
-      navigate('/resume-preview');
-    }
-  };
-
-  const handlePreview = () => {
-    // Save current form data to localStorage for preview
-    localStorage.setItem('resumePreview', JSON.stringify(form));
-    window.open('/resume-preview-template', '_blank');
-  };
-
-  if (loading && id) {
-    return (
-      <>
-        <Navbar />
-        <div className="loading-container">
-          <div className="spinner"></div>
-          <p>Loading resume data...</p>
-        </div>
-      </>
-    );
-  }
+  const currentTemplate = PROFESSIONAL_TEMPLATES.find(t => t.id === form.template) || PROFESSIONAL_TEMPLATES[0];
 
   return (
     <>
       <Navbar />
-      <div className="form-container">
-        <div className="form-card">
-          <div className="form-header">
-            <div className="header-top">
-              <button onClick={handleCancel} className="back-btn">
-                <FaArrowLeft /> Back to Resumes
-              </button>
-              <div className="header-actions">
-                <button
-                  onClick={handlePreview}
-                  className="btn btn-outline"
-                  disabled={loading}
-                >
-                  <FaEye /> Preview
-                </button>
-                <button
-                  onClick={() => setShowTemplates(!showTemplates)}
-                  className="btn btn-outline"
-                >
-                  <FaPalette /> Templates
-                </button>
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pt-20">
+        <div className="max-w-7xl mx-auto px-4 py-6">
+          
+          {/* Header */}
+          <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 rounded-2xl p-6 mb-8 text-white">
+            <div className="flex flex-wrap justify-between items-center">
+              <div>
+                <button onClick={() => navigate('/resume-preview')} className="flex items-center gap-2 text-white/80 hover:text-white mb-2"><FiArrowLeft /> Back</button>
+                <h1 className="text-2xl font-bold">{id ? 'Edit Resume' : 'Create Resume'}</h1>
+                <p className="text-white/80 text-sm mt-1">Choose from 6 professional templates</p>
               </div>
+              <button onClick={() => setShowTemplateGallery(true)} className="bg-white/20 px-4 py-2 rounded-xl flex items-center gap-2"><FiLayout /> Browse Templates</button>
             </div>
-            <h2 className="form-title">
-              <FaFileAlt /> {id ? 'Edit Resume' : 'Create New Resume'}
-            </h2>
-            <p className="form-subtitle">
-              Fill in all the details below to create a professional resume
-            </p>
           </div>
 
-          {error && (
-            <div className="alert alert-danger">
-              <p className="mb-0">{error}</p>
-            </div>
-          )}
+          {error && <div className="mb-4 p-3 bg-red-100 dark:bg-red-900/20 rounded-xl text-red-600 text-sm">{error}</div>}
+          {success && <div className="mb-4 p-3 bg-green-100 dark:bg-green-900/20 rounded-xl text-green-600 text-sm">{success}</div>}
 
-          {success && (
-            <div className="alert alert-success">
-              <p className="mb-0">{success}</p>
-            </div>
-          )}
-
-          {/* Template Selector Modal */}
-          {showTemplates && (
-            <div className="template-modal">
-              <div className="template-modal-content">
-                <div className="template-header">
-                  <h3><FaPalette /> Choose a Template</h3>
-                  <button 
-                    onClick={() => setShowTemplates(false)}
-                    className="close-btn"
-                  >
-                    &times;
-                  </button>
+          {/* Template Gallery Modal */}
+          {showTemplateGallery && (
+            <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+              <div className="bg-white dark:bg-gray-800 rounded-2xl max-w-5xl w-full max-h-[80vh] overflow-y-auto">
+                <div className="sticky top-0 bg-white dark:bg-gray-800 p-4 border-b flex justify-between items-center">
+                  <h2 className="text-xl font-bold">Choose Template</h2>
+                  <button onClick={() => setShowTemplateGallery(false)} className="p-2 hover:bg-gray-100 rounded-lg">✕</button>
                 </div>
-                <div className="templates-grid">
-                  {RESUME_TEMPLATES.map(template => (
-                    <div 
-                      key={template.id}
-                      className="template-card"
-                      onClick={() => applyTemplate(template.id)}
-                      style={{ borderColor: template.color }}
-                    >
-                      <div 
-                        className="template-icon"
-                        style={{ backgroundColor: `${template.color}20`, color: template.color }}
-                      >
-                        {template.icon}
+                <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  {PROFESSIONAL_TEMPLATES.map(template => (
+                    <div key={template.id} onClick={() => { setForm(prev => ({ ...prev, template: template.id })); setShowTemplateGallery(false); }} className="cursor-pointer group">
+                      <div className="rounded-xl overflow-hidden border-2 transition-all group-hover:border-indigo-500" style={{ borderColor: form.template === template.id ? template.color : '#e5e7eb' }}>
+                        <div className="h-48 p-4" style={{ background: template.previewBg }}>
+                          <div className="text-center" style={{ color: template.textColor }}>
+                            <div className="w-12 h-12 mx-auto rounded-full mb-2 flex items-center justify-center" style={{ background: template.bgGradient }}><FiStar className="text-white" /></div>
+                            <h3 className="font-bold" style={{ fontFamily: template.font }}>{template.name}</h3>
+                            <p className="text-xs mt-1 opacity-75">{template.description}</p>
+                          </div>
+                        </div>
+                        <div className="p-3 flex justify-between items-center" style={{ background: template.color + '10' }}>
+                          <span className="text-sm font-medium">{template.name}</span>
+                          {form.template === template.id && <FiCheck className="text-green-500" />}
+                        </div>
                       </div>
-                      <h4 className="template-name">{template.name}</h4>
-                      <p className="template-desc">{template.description}</p>
-                      <button className="template-select-btn">
-                        Select Template
-                      </button>
                     </div>
                   ))}
                 </div>
@@ -371,233 +197,81 @@ export default function ResumeForm() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="resume-form">
-            {/* Template Selection */}
-            <div className="form-section template-section">
-              <h3 className="section-title">
-                <FaPalette /> Resume Template
-              </h3>
-              <div className="template-selector">
-                <select
-                  name="template"
-                  value={form.template}
-                  onChange={handleChange}
-                  className="form-input"
-                  disabled={loading}
-                >
-                  {RESUME_TEMPLATES.map(template => (
-                    <option key={template.id} value={template.id}>
-                      {template.name}
-                    </option>
+          {/* Current Template Badge */}
+          <div className="mb-6 p-4 rounded-xl flex justify-between items-center" style={{ background: currentTemplate.color + '15' }}>
+            <div>
+              <span className="text-sm font-medium">Current Template:</span>
+              <span className="ml-2 font-bold" style={{ color: currentTemplate.color }}>{currentTemplate.name}</span>
+              <p className="text-xs text-gray-500 mt-1">{currentTemplate.description}</p>
+            </div>
+            <button onClick={() => setShowTemplateGallery(true)} className="text-sm text-indigo-600 hover:underline">Change</button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="grid lg:grid-cols-2 gap-6">
+            {/* Left Column */}
+            <div className="space-y-6">
+              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border">
+                <h2 className="font-semibold mb-4 flex items-center gap-2"><FiUser /> Personal Info</h2>
+                <div className="space-y-3">
+                  <input name="full_name" placeholder="Full Name *" className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700" value={form.full_name} onChange={handleChange} required />
+                  <input name="email" placeholder="Email *" className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700" value={form.email} onChange={handleChange} required />
+                  <input name="phone" placeholder="Phone" className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700" value={form.phone} onChange={handleChange} />
+                </div>
+              </div>
+
+              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border">
+                <h2 className="font-semibold mb-4 flex items-center gap-2"><FiBookOpen /> Education</h2>
+                <textarea name="education" rows="4" className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700" placeholder="Bachelor's in Computer Science&#10;University Name, 2020-2024&#10;GPA: 3.8/4.0" value={form.education} onChange={handleChange} />
+              </div>
+
+              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border">
+                <h2 className="font-semibold mb-4 flex items-center gap-2"><FiBriefcase /> Experience</h2>
+                <textarea name="experience" rows="5" className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700" placeholder="Software Engineer&#10;Tech Company | 2022-Present&#10;• Developed features&#10;• Led team of 5" value={form.experience} onChange={handleChange} />
+              </div>
+            </div>
+
+            {/* Right Column */}
+            <div className="space-y-6">
+              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border">
+                <h2 className="font-semibold mb-4 flex items-center gap-2"><FiCode /> Skills</h2>
+                <textarea name="skills" rows="3" className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700" placeholder="JavaScript, React, Node.js, Python" value={form.skills} onChange={handleChange} />
+              </div>
+
+              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border">
+                <h2 className="font-semibold mb-4 flex items-center gap-2"><FiGlobe /> Languages</h2>
+                <textarea name="languages" rows="2" className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700" placeholder="English (Fluent), Spanish (Intermediate)" value={form.languages} onChange={handleChange} />
+              </div>
+
+              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border">
+                <h2 className="font-semibold mb-4 flex items-center gap-2"><FiAward /> Certifications</h2>
+                <div className="flex gap-2 mb-3">
+                  <input type="text" className="flex-1 px-4 py-2 border rounded-lg dark:bg-gray-700" placeholder="Certificate name" value={certInput} onChange={(e) => setCertInput(e.target.value)} />
+                  <button type="button" onClick={addCertificate} className="px-4 py-2 bg-indigo-600 text-white rounded-lg"><FiPlus /></button>
+                </div>
+                <div className="space-y-2 max-h-32 overflow-y-auto">
+                  {form.certificates.map((cert, idx) => (
+                    <div key={idx} className="flex justify-between items-center p-2 bg-gray-50 dark:bg-gray-700 rounded-lg">
+                      <span className="text-sm">{cert}</span>
+                      <button type="button" onClick={() => removeCertificate(idx)} className="text-red-500"><FiTrash2 size={16} /></button>
+                    </div>
                   ))}
-                </select>
-                <p className="template-hint">
-                  Selected: {RESUME_TEMPLATES.find(t => t.id === form.template)?.name}
-                </p>
-              </div>
-            </div>
-
-            {/* Personal Information */}
-            <div className="form-section">
-              <h3 className="section-title">
-                <FaUser /> Personal Information
-              </h3>
-              <div className="form-grid">
-                <div className="input-group">
-                  <label className="form-label">
-                    Full Name <span className="required">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="full_name"
-                    placeholder="John Doe"
-                    value={form.full_name}
-                    onChange={handleChange}
-                    className="form-input"
-                    required
-                    disabled={loading}
-                  />
-                </div>
-
-                <div className="input-group">
-                  <label className="form-label">
-                    Email <span className="required">*</span>
-                  </label>
-                  <input
-                    type="email"
-                    name="email"
-                    placeholder="john@example.com"
-                    value={form.email}
-                    onChange={handleChange}
-                    className="form-input"
-                    required
-                    disabled={loading}
-                  />
-                </div>
-
-                <div className="input-group">
-                  <label className="form-label">Phone Number</label>
-                  <input
-                    type="tel"
-                    name="phone"
-                    placeholder="+1 (123) 456-7890"
-                    value={form.phone}
-                    onChange={handleChange}
-                    className="form-input"
-                    disabled={loading}
-                  />
                 </div>
               </div>
-            </div>
 
-            {/* Education */}
-            <div className="form-section">
-              <h3 className="section-title">
-                <FaGraduationCap /> Education
-              </h3>
-              <div className="input-group">
-                <label className="form-label">Educational Background</label>
-                <textarea
-                  name="education"
-                  placeholder="Enter your educational details (e.g., Bachelor's in Computer Science, University Name, 2020-2024, GPA: 3.8)"
-                  value={form.education}
-                  onChange={handleChange}
-                  className="form-textarea"
-                  rows="4"
-                  disabled={loading}
-                />
-                <small className="form-hint">
-                  Format: Degree, Institution, Year, GPA/Achievements (Separate with new lines)
-                </small>
-              </div>
-            </div>
-
-            {/* Experience */}
-            <div className="form-section">
-              <h3 className="section-title">
-                <FaBriefcase /> Work Experience
-              </h3>
-              <div className="input-group">
-                <label className="form-label">Professional Experience</label>
-                <textarea
-                  name="experience"
-                  placeholder="Job Title\nCompany Name | Date\n• Responsibility/Achievement 1\n• Responsibility/Achievement 2"
-                  value={form.experience}
-                  onChange={handleChange}
-                  className="form-textarea"
-                  rows="5"
-                  disabled={loading}
-                />
-                <small className="form-hint">
-                  Use bullet points (•) for responsibilities and achievements
-                </small>
-              </div>
-            </div>
-
-            {/* Skills */}
-            <div className="form-section">
-              <h3 className="section-title">
-                <FaCode /> Skills
-              </h3>
-              <div className="input-group">
-                <label className="form-label">Technical & Professional Skills</label>
-                <textarea
-                  name="skills"
-                  placeholder="JavaScript, React, Node.js, Project Management, Team Leadership"
-                  value={form.skills}
-                  onChange={handleChange}
-                  className="form-textarea"
-                  rows="3"
-                  disabled={loading}
-                />
-                <small className="form-hint">
-                  Separate skills with commas. Group related skills together.
-                </small>
-              </div>
-            </div>
-
-            {/* Languages */}
-            <div className="form-section">
-              <h3 className="section-title">
-                <FaLanguage /> Languages
-              </h3>
-              <div className="input-group">
-                <label className="form-label">Languages Spoken</label>
-                <textarea
-                  name="languages"
-                  placeholder="English (Fluent), Spanish (Intermediate), French (Basic)"
-                  value={form.languages}
-                  onChange={handleChange}
-                  className="form-textarea"
-                  rows="2"
-                  disabled={loading}
-                />
-                <small className="form-hint">
-                  Include proficiency level: (Native), (Fluent), (Intermediate), (Basic)
-                </small>
-              </div>
-            </div>
-
-            {/* Profile Summary */}
-            <div className="form-section">
-              <h3 className="section-title">
-                <FaFileAlt /> Profile Summary
-              </h3>
-              <div className="input-group">
-                <label className="form-label">Professional Summary</label>
-                <textarea
-                  name="profile_summary"
-                  placeholder="Write a brief professional summary highlighting your experience, skills, and career objectives."
-                  value={form.profile_summary}
-                  onChange={handleChange}
-                  className="form-textarea"
-                  rows="4"
-                  disabled={loading}
-                />
-                <small className="form-hint">
-                  Keep it concise (3-5 sentences) and impactful. Start with your profession and years of experience.
-                </small>
-              </div>
-            </div>
-
-            {/* Form Actions */}
-            <div className="form-actions">
-              <button
-                type="button"
-                onClick={handleCancel}
-                className="btn btn-secondary"
-                disabled={loading}
-              >
-                <FaTimes /> Cancel
-              </button>
-              <div className="action-group">
-                <button
-                  type="button"
-                  onClick={handlePreview}
-                  className="btn btn-outline"
-                  disabled={loading}
-                >
-                  <FaEye /> Preview
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <>
-                      <div className="spinner-border spinner-border-sm me-2"></div>
-                      {id ? 'Updating...' : 'Creating...'}
-                    </>
-                  ) : (
-                    <>
-                      <FaSave /> {id ? 'Update Resume' : 'Save Resume'}
-                    </>
-                  )}
-                </button>
+              <div className="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-sm border">
+                <h2 className="font-semibold mb-4 flex items-center gap-2"><FiFileText /> Professional Summary</h2>
+                <textarea name="profile_summary" rows="4" className="w-full px-4 py-2 border rounded-lg dark:bg-gray-700" placeholder="Passionate software engineer with 5+ years of experience in full-stack development..." value={form.profile_summary} onChange={handleChange} />
               </div>
             </div>
           </form>
+
+          {/* Buttons */}
+          <div className="flex justify-end gap-3 mt-8 pt-4 border-t">
+            <button type="button" onClick={() => navigate('/resume-preview')} className="px-6 py-2.5 bg-gray-200 dark:bg-gray-700 rounded-xl font-medium hover:bg-gray-300 transition">Cancel</button>
+            <button type="submit" onClick={handleSubmit} disabled={loading} className="px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-medium hover:bg-indigo-700 transition flex items-center gap-2">
+              {loading ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div> Saving...</> : <><FiSave /> Save Resume</>}
+            </button>
+          </div>
         </div>
       </div>
     </>

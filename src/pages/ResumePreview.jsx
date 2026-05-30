@@ -1,52 +1,48 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../supabase/client";
 import { useNavigate } from "react-router-dom";
-import { 
-  FaEdit, 
-  FaTrash, 
-  FaFileDownload, 
-  FaEye, 
-  FaUser, 
-  FaEnvelope, 
-  FaPhone, 
-  FaGraduationCap, 
-  FaBriefcase, 
-  FaCode, 
-  FaLanguage, 
-  FaFileAlt, 
-  FaArrowLeft,
-  FaPlus,
-  FaCopy,
-  FaCalendarAlt,
-  FaPrint,
-  FaCheck,
-  FaTimes,
-  FaShareAlt,
-  FaStar,
-  FaTag
-} from "react-icons/fa";
+import { useTheme } from "../components/contexts/ThemeContext";
 import Navbar from "../components/contexts/Navbar";
+import { 
+  FiFileText, FiEye, FiTrash2, FiEdit, FiDownload, 
+  FiPlus, FiSearch, FiCalendar, FiUser, FiChevronRight,
+  FiGrid, FiList, FiX, FiCheck, FiPrinter
+} from "react-icons/fi";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
 
 export default function ResumePreview() {
-  const [resumes, setResumes] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
-  const [downloadingId, setDownloadingId] = useState(null);
-  const [deletingId, setDeletingId] = useState(null);
   const navigate = useNavigate();
+  const { isDark } = useTheme();
+  const [resumes, setResumes] = useState([]);
+  const [filteredResumes, setFilteredResumes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [viewMode, setViewMode] = useState('grid');
+  const [deletingId, setDeletingId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
+  const [success, setSuccess] = useState('');
 
   useEffect(() => {
     fetchResumes();
   }, []);
 
+  useEffect(() => {
+    let filtered = [...resumes];
+    if (searchTerm) {
+      filtered = filtered.filter(r => 
+        (r.full_name && r.full_name.toLowerCase().includes(searchTerm.toLowerCase())) ||
+        (r.email && r.email.toLowerCase().includes(searchTerm.toLowerCase()))
+      );
+    }
+    setFilteredResumes(filtered);
+  }, [resumes, searchTerm]);
+
   const fetchResumes = async () => {
     setLoading(true);
-    setError('');
     try {
-      const { data: userData, error: userError } = await supabase.auth.getUser();
-      
-      if (userError || !userData.user) {
+      const { data: userData } = await supabase.auth.getUser();
+      if (!userData.user) {
         navigate('/login');
         return;
       }
@@ -58,369 +54,80 @@ export default function ResumePreview() {
         .order('created_at', { ascending: false });
 
       if (error) throw error;
-
       setResumes(data || []);
+      setFilteredResumes(data || []);
     } catch (error) {
-      setError('Failed to load resumes: ' + error.message);
-      console.error('Error fetching resumes:', error);
+      console.error('Error:', error);
     } finally {
-      setLoading(false);
+      setTimeout(() => setLoading(false), 300);
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this resume? This action cannot be undone.")) {
-      return;
-    }
-
+    if (!window.confirm('Delete this resume?')) return;
     setDeletingId(id);
     try {
-      const { error } = await supabase
-        .from('resumes')
-        .delete()
-        .eq('id', id);
-
+      const { error } = await supabase.from('resumes').delete().eq('id', id);
       if (error) throw error;
-
-      // Update local state
       setResumes(resumes.filter(r => r.id !== id));
-      setSuccess('Resume deleted successfully!');
-      
-      // Clear success message after 3 seconds
-      setTimeout(() => setSuccess(''), 3000);
+      setSuccess('Resume deleted!');
+      setTimeout(() => setSuccess(''), 2000);
     } catch (error) {
-      setError('Failed to delete resume: ' + error.message);
+      console.error('Error:', error);
     } finally {
       setDeletingId(null);
-    }
-  };
-
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
-  };
-
-  const handlePrintResume = async (resume) => {
-    try {
-      // Create a temporary div for printing
-      const printWindow = window.open('', '_blank');
-      
-      printWindow.document.write(`
-        <html>
-          <head>
-            <title>${resume.full_name || 'Resume'} - ResumeBuilder</title>
-            <style>
-              body { 
-                font-family: Arial, sans-serif; 
-                max-width: 800px; 
-                margin: 0 auto; 
-                padding: 40px;
-                color: #333;
-                line-height: 1.6;
-              }
-              .resume-header { 
-                border-bottom: 2px solid #4f46e5; 
-                padding-bottom: 20px; 
-                margin-bottom: 30px; 
-              }
-              .header-name {
-                font-size: 28px;
-                font-weight: bold;
-                color: #4f46e5;
-                margin: 0 0 5px 0;
-              }
-              .header-contact {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 20px;
-                margin: 10px 0;
-                color: #666;
-              }
-              .section { 
-                margin-bottom: 25px; 
-                page-break-inside: avoid;
-              }
-              .section-title { 
-                color: #4f46e5; 
-                border-bottom: 1px solid #e5e7eb; 
-                padding-bottom: 5px; 
-                margin-bottom: 15px;
-                font-size: 18px;
-                font-weight: bold;
-              }
-              .section-content {
-                white-space: pre-wrap;
-              }
-              .skills-list {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 10px;
-                margin: 10px 0;
-              }
-              .skill-tag {
-                background: #f3f4f6;
-                padding: 5px 10px;
-                border-radius: 4px;
-                font-size: 14px;
-              }
-              .bullet-point {
-                margin-left: 20px;
-              }
-              @media print {
-                body {
-                  padding: 20px;
-                  margin: 0;
-                }
-                .resume-header {
-                  page-break-after: avoid;
-                }
-                .section {
-                  page-break-inside: avoid;
-                }
-              }
-            </style>
-          </head>
-          <body>
-            <div class="resume-header">
-              <h1 class="header-name">${resume.full_name || 'Resume'}</h1>
-              <div class="header-contact">
-                ${resume.email ? `<div><strong>Email:</strong> ${resume.email}</div>` : ''}
-                ${resume.phone ? `<div><strong>Phone:</strong> ${resume.phone}</div>` : ''}
-              </div>
-              ${resume.profile_summary ? `
-                <div class="profile-summary">
-                  <p><strong>Profile Summary:</strong> ${resume.profile_summary}</p>
-                </div>
-              ` : ''}
-            </div>
-            
-            ${resume.education ? `
-              <div class="section">
-                <h2 class="section-title">Education</h2>
-                <div class="section-content">${resume.education.replace(/\n/g, '<br>')}</div>
-              </div>
-            ` : ''}
-            
-            ${resume.experience ? `
-              <div class="section">
-                <h2 class="section-title">Work Experience</h2>
-                <div class="section-content">${resume.experience.replace(/\n/g, '<br>')}</div>
-              </div>
-            ` : ''}
-            
-            ${resume.skills ? `
-              <div class="section">
-                <h2 class="section-title">Skills</h2>
-                <div class="skills-list">
-                  ${resume.skills.split(',').filter(skill => skill.trim()).map(skill => `
-                    <span class="skill-tag">${skill.trim()}</span>
-                  `).join('')}
-                </div>
-              </div>
-            ` : ''}
-            
-            ${resume.languages ? `
-              <div class="section">
-                <h2 class="section-title">Languages</h2>
-                <div class="section-content">${resume.languages}</div>
-              </div>
-            ` : ''}
-            
-            <div class="footer">
-              <p style="color: #666; font-size: 12px; text-align: center; margin-top: 40px;">
-                Generated by ResumeBuilder • ${new Date().toLocaleDateString()}
-              </p>
-            </div>
-          </body>
-        </html>
-      `);
-      
-      printWindow.document.close();
-      
-      // Wait for content to load
-      setTimeout(() => {
-        printWindow.print();
-        printWindow.close();
-      }, 500);
-      
-    } catch (error) {
-      console.error('Error printing resume:', error);
-      alert('Failed to print resume. Please try again.');
     }
   };
 
   const handleDownloadPDF = async (resume) => {
     setDownloadingId(resume.id);
     try {
-      // Create a temporary div for PDF generation
       const element = document.createElement('div');
       element.style.cssText = `
-        position: absolute;
-        left: -9999px;
-        top: -9999px;
-        width: 800px;
-        padding: 40px;
-        font-family: Arial, sans-serif;
-        color: #333;
-        line-height: 1.6;
-        background: white;
+        position: absolute; left: -9999px; top: -9999px;
+        width: 800px; padding: 40px; background: white;
+        font-family: 'Inter', sans-serif;
       `;
-      
       element.innerHTML = `
-        <div style="border-bottom: 2px solid #4f46e5; padding-bottom: 20px; margin-bottom: 30px;">
-          <h1 style="font-size: 28px; font-weight: bold; color: #4f46e5; margin: 0 0 5px 0;">
-            ${resume.full_name || 'Resume'}
-          </h1>
-          <div style="display: flex; flex-wrap: wrap; gap: 20px; margin: 10px 0; color: #666;">
-            ${resume.email ? `<div><strong>Email:</strong> ${resume.email}</div>` : ''}
-            ${resume.phone ? `<div><strong>Phone:</strong> ${resume.phone}</div>` : ''}
-          </div>
-          ${resume.profile_summary ? `
-            <div style="margin-top: 10px;">
-              <p><strong>Profile Summary:</strong> ${resume.profile_summary}</p>
-            </div>
-          ` : ''}
+        <div style="text-align: center; border-bottom: 3px solid #4f46e5; padding-bottom: 20px; margin-bottom: 30px;">
+          <h1 style="font-size: 28px; margin: 0; color: #1f2937;">${resume.full_name || 'Resume'}</h1>
+          <div style="margin-top: 10px; color: #6b7280;">${resume.email || ''} ${resume.phone ? '| ' + resume.phone : ''}</div>
         </div>
-        
-        ${resume.education ? `
-          <div style="margin-bottom: 25px;">
-            <h2 style="color: #4f46e5; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; margin-bottom: 15px; font-size: 18px; font-weight: bold;">
-              Education
-            </h2>
-            <div style="white-space: pre-wrap;">${resume.education}</div>
-          </div>
-        ` : ''}
-        
-        ${resume.experience ? `
-          <div style="margin-bottom: 25px;">
-            <h2 style="color: #4f46e5; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; margin-bottom: 15px; font-size: 18px; font-weight: bold;">
-              Work Experience
-            </h2>
-            <div style="white-space: pre-wrap;">${resume.experience}</div>
-          </div>
-        ` : ''}
-        
-        ${resume.skills ? `
-          <div style="margin-bottom: 25px;">
-            <h2 style="color: #4f46e5; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; margin-bottom: 15px; font-size: 18px; font-weight: bold;">
-              Skills
-            </h2>
-            <div style="display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0;">
-              ${resume.skills.split(',').filter(skill => skill.trim()).map(skill => `
-                <span style="background: #f3f4f6; padding: 5px 10px; border-radius: 4px; font-size: 14px;">
-                  ${skill.trim()}
-                </span>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
-        
-        ${resume.languages ? `
-          <div style="margin-bottom: 25px;">
-            <h2 style="color: #4f46e5; border-bottom: 1px solid #e5e7eb; padding-bottom: 5px; margin-bottom: 15px; font-size: 18px; font-weight: bold;">
-              Languages
-            </h2>
-            <div>${resume.languages}</div>
-          </div>
-        ` : ''}
-        
-        <div style="color: #666; font-size: 12px; text-align: center; margin-top: 40px;">
-          Generated by ResumeBuilder • ${new Date().toLocaleDateString()}
-        </div>
+        ${resume.profile_summary ? `<div style="margin-bottom: 25px;"><h2 style="color: #4f46e5; font-size: 18px;">Professional Summary</h2><p style="color: #4b5563;">${resume.profile_summary}</p></div>` : ''}
+        ${resume.education ? `<div style="margin-bottom: 25px;"><h2 style="color: #4f46e5; font-size: 18px;">Education</h2><div style="color: #4b5563; white-space: pre-wrap;">${resume.education}</div></div>` : ''}
+        ${resume.experience ? `<div style="margin-bottom: 25px;"><h2 style="color: #4f46e5; font-size: 18px;">Work Experience</h2><div style="color: #4b5563; white-space: pre-wrap;">${resume.experience}</div></div>` : ''}
+        ${resume.skills ? `<div style="margin-bottom: 25px;"><h2 style="color: #4f46e5; font-size: 18px;">Skills</h2><div style="display: flex; flex-wrap: wrap; gap: 8px;">${resume.skills.split(',').map(s => `<span style="background: #f3f4f6; padding: 4px 12px; border-radius: 20px;">${s.trim()}</span>`).join('')}</div></div>` : ''}
+        <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #e5e7eb; text-align: center; color: #9ca3af; font-size: 12px;">Generated by ResumeBuilder • ${new Date().toLocaleDateString()}</div>
       `;
-      
       document.body.appendChild(element);
-      
-      // Generate PDF using html2canvas and jsPDF
-      const { jsPDF } = await import('jspdf');
-      const html2canvas = (await import('html2canvas')).default;
-      
-      const canvas = await html2canvas(element, {
-        scale: 2,
-        useCORS: true,
-        logging: false
-      });
-      
-      const imgData = canvas.toDataURL('image/png');
+      const canvas = await html2canvas(element, { scale: 2 });
       const pdf = new jsPDF('p', 'mm', 'a4');
+      const imgData = canvas.toDataURL('image/png');
       const imgWidth = 190;
       const imgHeight = (canvas.height * imgWidth) / canvas.width;
-      
       pdf.addImage(imgData, 'PNG', 10, 10, imgWidth, imgHeight);
-      pdf.save(`${(resume.full_name || 'resume').replace(/\s+/g, '_')}_Resume.pdf`);
-      
-      // Clean up
+      pdf.save(`${resume.full_name || 'resume'}_Resume.pdf`);
       document.body.removeChild(element);
-      
-      setSuccess('PDF downloaded successfully!');
-      setTimeout(() => setSuccess(''), 3000);
-      
+      setSuccess('PDF Downloaded!');
+      setTimeout(() => setSuccess(''), 2000);
     } catch (error) {
-      console.error('Error generating PDF:', error);
-      setError('Failed to download PDF. Please try the Print option instead.');
+      console.error('PDF Error:', error);
     } finally {
       setDownloadingId(null);
     }
   };
 
-  const handleDuplicateResume = async (resume) => {
-    try {
-      const { data: userData } = await supabase.auth.getUser();
-      if (!userData.user) return;
-
-      // Remove ID and created_at from original resume
-      const { id, created_at, updated_at, ...resumeData } = resume;
-      
-      const newResume = {
-        ...resumeData,
-        full_name: `${resume.full_name} (Copy)`,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
-
-      const { error } = await supabase
-        .from('resumes')
-        .insert([newResume]);
-
-      if (error) throw error;
-
-      setSuccess('Resume duplicated successfully!');
-      setTimeout(() => setSuccess(''), 3000);
-      fetchResumes(); // Refresh the list
-    } catch (error) {
-      setError('Failed to duplicate resume: ' + error.message);
-    }
-  };
-
-  const handleShareResume = (resume) => {
-    const shareData = {
-      title: `${resume.full_name || 'Resume'} - ResumeBuilder`,
-      text: `Check out my resume created with ResumeBuilder`,
-      url: window.location.origin + `/resume-form/${resume.id}`
-    };
-    
-    if (navigator.share) {
-      navigator.share(shareData)
-        .then(() => setSuccess('Resume shared successfully!'))
-        .catch(err => console.error('Error sharing:', err));
-    } else {
-      navigator.clipboard.writeText(shareData.url);
-      setSuccess('Link copied to clipboard!');
-    }
-    
-    setTimeout(() => setSuccess(''), 3000);
-  };
+  const formatDate = (dateString) => new Date(dateString).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
   if (loading) {
     return (
       <>
         <Navbar />
-        <div className="loading-container">
-          <div className="spinner"></div>
-          <p>Loading your resumes...</p>
+        <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 pt-20">
+          <div className="text-center">
+            <div className="w-10 h-10 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+            <p className="text-gray-500 dark:text-gray-400 text-sm">Loading...</p>
+          </div>
         </div>
       </>
     );
@@ -429,276 +136,108 @@ export default function ResumePreview() {
   return (
     <>
       <Navbar />
-      <div className="preview-container vertical-layout">
-        {/* Page Header */}
-        <div className="page-header">
-          <div className="header-top">
-            <button onClick={() => navigate('/dashboard')} className="back-btn">
-              <FaArrowLeft /> Dashboard
-            </button>
-            <button 
-              onClick={() => navigate('/resume-form')}
-              className="btn btn-primary create-new-btn"
-            >
-              <FaPlus /> Create New
-            </button>
-          </div>
+      <div className="min-h-screen bg-gray-50 dark:bg-gray-900 pt-20">
+        <div className="max-w-7xl mx-auto px-4 py-6">
           
-          <div className="header-content">
-            <h1 className="page-title">My Resumes</h1>
-            <p className="page-subtitle">
-              Manage and download all your professional resumes
-            </p>
-          </div>
-
-          {/* Stats Bar */}
-          <div className="stats-bar">
-            <div className="stat-item">
-              <div className="stat-number">{resumes.length}</div>
-              <div className="stat-label">Total</div>
-            </div>
-            <div className="stat-item">
-              <div className="stat-number">
-                {resumes.filter(r => r.downloads > 0).length}
+          {/* Header */}
+          <div className="bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 rounded-2xl p-6 mb-8 text-white">
+            <div className="flex flex-wrap justify-between items-center gap-4">
+              <div>
+                <h1 className="text-2xl font-bold">My Resumes</h1>
+                <p className="text-white/80 text-sm mt-1">Manage your professional resumes</p>
               </div>
-              <div className="stat-label">Downloaded</div>
-            </div>
-            <div className="stat-item">
-              <div className="stat-number">
-                {resumes.filter(r => r.updated_at && new Date(r.updated_at) > new Date(Date.now() - 7*24*60*60*1000)).length}
-              </div>
-              <div className="stat-label">Recent</div>
-            </div>
-          </div>
-        </div>
-
-        {/* Alerts */}
-        {error && (
-          <div className="alert alert-danger">
-            <div className="alert-content">
-              <FaTimes className="alert-icon" />
-              <p>{error}</p>
-            </div>
-            <button 
-              onClick={() => setError('')}
-              className="alert-close"
-            >
-              &times;
-            </button>
-          </div>
-        )}
-
-        {success && (
-          <div className="alert alert-success">
-            <div className="alert-content">
-              <FaCheck className="alert-icon" />
-              <p>{success}</p>
-            </div>
-            <button 
-              onClick={() => setSuccess('')}
-              className="alert-close"
-            >
-              &times;
-            </button>
-          </div>
-        )}
-
-        {/* Main Content */}
-        <div className="main-content">
-          {resumes.length === 0 ? (
-            <div className="empty-state-vertical">
-              <div className="empty-illustration">
-                <FaFileAlt className="empty-icon" />
-                <div className="empty-dots">
-                  <div className="dot"></div>
-                  <div className="dot"></div>
-                  <div className="dot"></div>
-                </div>
-              </div>
-              <h2>No Resumes Yet</h2>
-              <p className="empty-description">
-                Start building your professional resume to showcase your skills and experience
-              </p>
-              <button 
-                onClick={() => navigate('/resume-form')}
-                className="btn btn-primary btn-large"
-              >
-                <FaPlus /> Create Your First Resume
+              <button onClick={() => navigate('/resume-form')} className="bg-white text-indigo-600 px-5 py-2 rounded-xl font-semibold flex items-center gap-2 hover:shadow-lg transition">
+                <FiPlus size={18} /> Create New
               </button>
             </div>
-          ) : (
-            <>
-              {/* Resume Cards List - Vertical Layout */}
-              <div className="resume-list-vertical">
-                {resumes.map((resume) => (
-                  <div key={resume.id} className="resume-card-vertical">
-                    {/* Card Header */}
-                    <div className="card-header">
-                      <div className="header-left">
-                        <div className="resume-avatar">
-                          <FaUser />
-                        </div>
-                        <div className="resume-title">
-                          <h3>{resume.full_name || 'Untitled Resume'}</h3>
-                          <div className="resume-meta">
-                            <span className="meta-item">
-                              <FaCalendarAlt /> {formatDate(resume.created_at)}
-                            </span>
-                            <span className="meta-item">
-                              <FaTag /> {resume.template || 'Modern'}
-                            </span>
-                            {resume.downloads > 0 && (
-                              <span className="meta-item">
-                                <FaFileDownload /> {resume.downloads}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="header-right">
-                        <div className="status-badge">
-                          {resume.downloads > 0 ? 'Downloaded' : 'New'}
-                        </div>
-                      </div>
-                    </div>
+          </div>
 
-                    {/* Card Content */}
-                    <div className="card-content">
-                      {/* Contact Info */}
-                      <div className="contact-section">
-                        {resume.email && (
-                          <div className="contact-item">
-                            <FaEnvelope />
-                            <span>{resume.email}</span>
-                          </div>
-                        )}
-                        {resume.phone && (
-                          <div className="contact-item">
-                            <FaPhone />
-                            <span>{resume.phone}</span>
-                          </div>
-                        )}
-                      </div>
+          {/* Stats */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center text-blue-600"><FiFileText size={20} /></div>
+                <div><div className="text-2xl font-bold">{resumes.length}</div><div className="text-xs text-gray-500">Total</div></div>
+              </div>
+            </div>
+            <div className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-green-100 dark:bg-green-900/30 rounded-lg flex items-center justify-center text-green-600"><FiCheck size={20} /></div>
+                <div><div className="text-2xl font-bold">{resumes.filter(r => r.full_name).length}</div><div className="text-xs text-gray-500">Complete</div></div>
+              </div>
+            </div>
+            <div className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center text-purple-600"><FiDownload size={20} /></div>
+                <div><div className="text-2xl font-bold">{resumes.reduce((sum, r) => sum + (r.downloads || 0), 0)}</div><div className="text-xs text-gray-500">Downloads</div></div>
+              </div>
+            </div>
+            <div className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-orange-100 dark:bg-orange-900/30 rounded-lg flex items-center justify-center text-orange-600"><FiCalendar size={20} /></div>
+                <div><div className="text-2xl font-bold">{resumes.filter(r => new Date(r.created_at) > new Date(Date.now() - 7*24*60*60*1000)).length}</div><div className="text-xs text-gray-500">This week</div></div>
+              </div>
+            </div>
+          </div>
 
-                      {/* Summary Preview */}
-                      {resume.profile_summary && (
-                        <div className="summary-section">
-                          <h4><FaFileAlt /> Summary</h4>
-                          <p className="summary-preview">
-                            {resume.profile_summary.length > 120 
-                              ? `${resume.profile_summary.substring(0, 120)}...` 
-                              : resume.profile_summary}
-                          </p>
-                        </div>
-                      )}
+          {/* Search & View */}
+          <div className="bg-white dark:bg-gray-800 rounded-xl p-4 mb-6">
+            <div className="flex flex-wrap gap-3">
+              <div className="flex-1 relative">
+                <FiSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
+                <input type="text" placeholder="Search resumes..." className="w-full pl-9 pr-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+              </div>
+              <div className="flex gap-2">
+                <button onClick={() => setViewMode('grid')} className={`px-3 py-2 rounded-lg flex items-center gap-1 ${viewMode === 'grid' ? 'bg-indigo-600 text-white' : 'bg-gray-100 dark:bg-gray-700'}`}><FiGrid size={14} /> Grid</button>
+                <button onClick={() => setViewMode('list')} className={`px-3 py-2 rounded-lg flex items-center gap-1 ${viewMode === 'list' ? 'bg-indigo-600 text-white' : 'bg-gray-100 dark:bg-gray-700'}`}><FiList size={14} /> List</button>
+              </div>
+            </div>
+          </div>
 
-                      {/* Skills Preview */}
-                      {resume.skills && (
-                        <div className="skills-section">
-                          <h4><FaCode /> Skills</h4>
-                          <div className="skills-preview">
-                            {resume.skills.split(',').slice(0, 3).map((skill, index) => (
-                              <span key={index} className="skill-chip">
-                                {skill.trim()}
-                              </span>
-                            ))}
-                            {resume.skills.split(',').length > 3 && (
-                              <span className="more-chip">
-                                +{resume.skills.split(',').length - 3} more
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
+          {success && <div className="mb-4 p-2 bg-green-100 dark:bg-green-900/20 rounded-lg text-green-600 text-sm text-center">{success}</div>}
 
-                    {/* Card Footer - Action Buttons */}
-                    <div className="card-footer">
-                      <div className="footer-actions">
-                        {/* Primary Actions */}
-                        <div className="action-group primary-actions">
-                          <button
-                            onClick={() => navigate(`/resume-form/${resume.id}`)}
-                            className="btn btn-outline btn-icon"
-                            title="Edit"
-                            disabled={deletingId === resume.id}
-                          >
-                            <FaEdit />
-                          </button>
-                          <button
-                            onClick={() => handleDownloadPDF(resume)}
-                            className="btn btn-outline btn-icon"
-                            title="Download PDF"
-                            disabled={downloadingId === resume.id || deletingId === resume.id}
-                          >
-                            {downloadingId === resume.id ? (
-                              <div className="spinner-small"></div>
-                            ) : (
-                              <FaFileDownload />
-                            )}
-                          </button>
-                          <button
-                            onClick={() => handlePrintResume(resume)}
-                            className="btn btn-outline btn-icon"
-                            title="Print"
-                            disabled={deletingId === resume.id}
-                          >
-                            <FaPrint />
-                          </button>
-                        </div>
-
-                        {/* Secondary Actions */}
-                        <div className="action-group secondary-actions">
-                          <button
-                            onClick={() => handleDuplicateResume(resume)}
-                            className="btn btn-ghost btn-icon"
-                            title="Duplicate"
-                            disabled={deletingId === resume.id}
-                          >
-                            <FaCopy />
-                          </button>
-                          <button
-                            onClick={() => handleShareResume(resume)}
-                            className="btn btn-ghost btn-icon"
-                            title="Share"
-                          >
-                            <FaShareAlt />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(resume.id)}
-                            className="btn btn-ghost btn-icon btn-danger"
-                            title="Delete"
-                            disabled={deletingId === resume.id}
-                          >
-                            {deletingId === resume.id ? (
-                              <div className="spinner-small"></div>
-                            ) : (
-                              <FaTrash />
-                            )}
-                          </button>
-                        </div>
-                      </div>
+          {filteredResumes.length === 0 ? (
+            <div className="bg-white dark:bg-gray-800 rounded-xl p-12 text-center">
+              <FiFileText size={48} className="mx-auto text-gray-300 dark:text-gray-600 mb-4" />
+              <h3 className="text-lg font-semibold mb-2">No Resumes</h3>
+              <button onClick={() => navigate('/resume-form')} className="bg-indigo-600 text-white px-5 py-2 rounded-lg">Create One</button>
+            </div>
+          ) : viewMode === 'grid' ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+              {filteredResumes.map((resume) => (
+                <div key={resume.id} className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border p-5 hover:shadow-md transition">
+                  <div className="flex justify-between items-start mb-3">
+                    <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center"><FiFileText className="text-white" size={20} /></div>
+                    <div className="flex gap-1">
+                      <button onClick={() => navigate(`/resume-form/${resume.id}`)} className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg"><FiEdit size={16} /></button>
+                      <button onClick={() => handleDownloadPDF(resume)} disabled={downloadingId === resume.id} className="p-2 text-green-600 hover:bg-green-50 rounded-lg">{downloadingId === resume.id ? <div className="w-4 h-4 border-2 border-green-600 border-t-transparent rounded-full animate-spin"></div> : <FiDownload size={16} />}</button>
+                      <button onClick={() => handleDelete(resume.id)} disabled={deletingId === resume.id} className="p-2 text-red-600 hover:bg-red-50 rounded-lg">{deletingId === resume.id ? <div className="w-4 h-4 border-2 border-red-600 border-t-transparent rounded-full animate-spin"></div> : <FiTrash2 size={16} />}</button>
                     </div>
                   </div>
-                ))}
-              </div>
-
-              {/* Bottom Actions */}
-              <div className="bottom-actions">
-                <button 
-                  onClick={() => navigate('/resume-form')}
-                  className="btn btn-primary btn-large"
-                >
-                  <FaPlus /> Create Another Resume
-                </button>
-                <button 
-                  onClick={() => navigate('/dashboard')}
-                  className="btn btn-outline"
-                >
-                  <FaArrowLeft /> Back to Dashboard
-                </button>
-              </div>
-            </>
+                  <h3 className="font-bold text-lg mb-1">{resume.full_name || 'Untitled'}</h3>
+                  <p className="text-sm text-gray-500 mb-3 truncate">{resume.email || 'No email'}</p>
+                  <div className="flex items-center gap-3 text-xs text-gray-400"><FiCalendar size={12} /> {formatDate(resume.created_at)}</div>
+                  <button onClick={() => navigate(`/resume-form/${resume.id}`)} className="w-full mt-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg text-sm font-medium hover:bg-gray-200 transition">Edit</button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {filteredResumes.map((resume, idx) => (
+                <div key={resume.id} className="bg-white dark:bg-gray-800 rounded-xl p-4 shadow-sm flex flex-wrap items-center gap-3">
+                  <div className="w-8 h-8 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-full flex items-center justify-center text-white font-semibold text-sm">{idx + 1}</div>
+                  <div className="flex-1">
+                    <h3 className="font-semibold">{resume.full_name || 'Untitled'}</h3>
+                    <div className="flex gap-3 text-xs text-gray-500"><FiCalendar size={12} /> {formatDate(resume.created_at)}</div>
+                  </div>
+                  <div className="flex gap-2">
+                    <button onClick={() => navigate(`/resume-form/${resume.id}`)} className="px-3 py-1 bg-indigo-600 text-white rounded-lg text-sm">Edit</button>
+                    <button onClick={() => handleDownloadPDF(resume)} className="px-3 py-1 bg-green-600 text-white rounded-lg text-sm">PDF</button>
+                    <button onClick={() => handleDelete(resume.id)} className="px-3 py-1 bg-red-600 text-white rounded-lg text-sm">Del</button>
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>
